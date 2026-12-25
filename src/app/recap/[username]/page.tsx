@@ -9,6 +9,7 @@ import { AchievementEngine } from "@/lib/achievements"
 import { PersonalityEngine } from "@/lib/personality"
 import { CollectibleEngine } from "@/lib/collectibles"
 import { v4 as uuidv4 } from "uuid"
+import { ShareableCards } from "@/components/cards/ShareableCards"
 
 export default function RecapPage({ params }: { params: Promise<{ username: string }> }) {
   const router = useRouter()
@@ -155,11 +156,19 @@ export default function RecapPage({ params }: { params: Promise<{ username: stri
                   <div className="flex-1">
                     <h5 className="font-bold text-off-white">{stats.collectible.name}</h5>
                     <p className="text-sm text-gray-300">{stats.collectible.description}</p>
-                    <span className="inline-block bg-christmas-red text-off-white px-3 py-1 rounded text-xs font-medium">{stats.collectible.rarity}</span>
+                    <span className="inline-block bg-christmas-red text-off-white px-3 py-1 rounded text-xs font-medium">
+                      {stats.collectible.rarity}
+                    </span>
                   </div>
                 </div>
               </div>
             </div>
+          </div>
+
+          {/* Shareable Cards Section */}
+          <div className="mt-16">
+            <h2 className="text-3xl font-bold mb-8 text-center text-off-white">Share Your Results</h2>
+            <ShareableCards result={stats} />
           </div>
         </div>
       </div>
