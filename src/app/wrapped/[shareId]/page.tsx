@@ -1,8 +1,9 @@
 import { Metadata } from "next"
 import { notFound } from "next/navigation"
 import { getSharedResult } from "@/lib/shared-results"
-import { formatNumber } from "@/lib/utils"
 import { ShareableCards } from "@/components/cards/ShareableCards"
+
+export const dynamic = "force-dynamic"
 
 export async function generateMetadata({ params }: { params: Promise<{ shareId: string }> }): Promise<Metadata> {
   const { shareId } = await params
