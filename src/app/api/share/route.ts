@@ -4,7 +4,7 @@ import { AnalysisResult } from "@/types"
 
 export async function POST(request: NextRequest) {
   try {
-    const body: AnalysisResult = await request.json()
+    const body: AnalysisResult & { isPublic?: boolean } = await request.json()
 
     if (!body.id || !body.username || !body.collectible) {
       return NextResponse.json(
@@ -13,7 +13,7 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    saveSharedResult(body)
+    saveSharedResult(body, body.isPublic === true)
 
     return NextResponse.json({ success: true, id: body.id })
   } catch (error) {

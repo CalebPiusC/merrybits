@@ -2,18 +2,27 @@ import { AnalysisResult } from "@/types"
 
 // In-memory store for shared results
 // In production, this would be a database (PostgreSQL, etc.)
-const sharedResults = new Map<string, AnalysisResult>()
+const sharedResults = new Map<string, AnalysisResult & { isPublic: boolean }>()
 
-export function saveSharedResult(result: AnalysisResult): void {
-  sharedResults.set(result.id, result)
+export function saveSharedResult(result: AnalysisResult, isPublic = false): void {
+  sharedResults.set(result.id, { ...result, isPublic })
 }
 
 export function getSharedResult(id: string): AnalysisResult | undefined {
-  return sharedResults.get(id)
+  const entry = sharedResults.get(id)
+  if (!entry) return undefined
+  const { isPublic, ...rest } = entry
+  return rest
 }
 
 export function getAllSharedResults(): AnalysisResult[] {
+  return Array.from(sharedResults.values()).map(({ isPublic, ...rest }) => rest)
+}
+
+export function getPublicResults(): AnalysisResult[] {
   return Array.from(sharedResults.values())
+    .filter((entry) => entry.isPublic)
+    .map(({ isPublic, ...rest }) => rest)
 }
 
 export function getRarityStatistics() {

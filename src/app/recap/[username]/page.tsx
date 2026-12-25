@@ -16,6 +16,7 @@ export default function RecapPage({ params }: { params: Promise<{ username: stri
   const [stats, setStats] = useState<AnalysisResult | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [isPublic, setIsPublic] = useState(false)
 
   useEffect(() => {
     let isMounted = true
@@ -42,11 +43,11 @@ export default function RecapPage({ params }: { params: Promise<{ username: stri
         if (isMounted) {
           setStats(result)
           setLoading(false)
-          // Save result for public sharing
+          // Save result for public sharing (opt-in only)
           fetch("/api/share", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(result),
+            body: JSON.stringify({ ...result, isPublic }),
           }).catch(console.error)
         }
       } catch (err) {
