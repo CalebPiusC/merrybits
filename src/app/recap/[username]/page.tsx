@@ -42,6 +42,12 @@ export default function RecapPage({ params }: { params: Promise<{ username: stri
         if (isMounted) {
           setStats(result)
           setLoading(false)
+          // Save result for public sharing
+          fetch("/api/share", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(result),
+          }).catch(console.error)
         }
       } catch (err) {
         if (isMounted) {
