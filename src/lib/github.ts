@@ -1,224 +1,191 @@
-import { GitHubUser, GitHubRepo, GitHubContribution, GitHubPullRequest, GitHubIssue, GitHubStats, GitHubLanguage } from "@/types"
-import { z } from "zod"
-import { createClient } from "@octokit/rest"
-import { formatDate, getInitials } from "@/lib/utils"
+import {
+  GitHubUser,
+  GitHubRepo,
+  GitHubContribution,
+  GitHubPullRequest,
+  GitHubIssue,
+  GitHubLanguage,
+  GitHubStats,
+} from "@/types"
 
-// Initialize GitHub client
-const github = createClient({
-  auth: process.env.GITHUB_API_KEY || "",
-})
+// Date range for 2026 analysis
+const YEAR_START = new Date("2026-01-01T00:00:00Z")
+const YEAR_END = new Date("2026-12-25T23:59:59Z")
 
-// Zod schemas for type safety
-const userSchema = z.object({
-  login: z.string(),
-  id: z.number(),
-  avatar_url: z.string(),
-  name: z.string().nullable(),
-  bio: z.string().nullable(),
-  public_repos: z.number(),
-  followers: z.number(),
-  following: z.number(),
-  created_at: z.string(),
-  updated_at: z.string(),
-})
-
-const repoSchema = z.object({
-  id: z.number(),
-  name: z.string(),
-  full_name: z.string(),
-  description: z.string().nullable(),
-  html_url: z.string(),
-  stargazers_count: z.number(),
-  forks_count: z.number(),
-  watchers_count: z.number(),
-  language: z.string().nullable(),
-  created_at: z.string(),
-  updated_at: z.string(),
-  pushed_at: z.string().nullable(),
-  size: z.number(),
-  default_branch: z.string(),
-  open_issues_count: z.number(),
-  license: z.object({
-    spdx_id: z.string(),
-  }).nullable(),
-})
-
-const contributionSchema = z.object({
-  date: z.string(),
-  count: z.number(),
-})
-
-const pullRequestSchema = z.object({
-  id: z.number(),
-  number: z.number(),
-  title: z.string(),
-  state: z.string(),
-  created_at: z.string(),
-  merged_at: z.string().nullable(),
-  closed_at: z.string().nullable(),
-  html_url: z.string(),
-  user: z.object({
-    login: z.string(),
-  }),
-  repo: z.object({
-    full_name: z.string(),
-  }),
-})
-
-const issueSchema = z.object({
-  id: z.number(),
-  number: z.number(),
-  title: z.string(),
-  state: z.string(),
-  created_at: z.string(),
-  closed_at: z.string().nullable(),
-  html_url: z.string(),
-  user: z.object({
-    login: z.string(),
-  }),
-  repo: z.object({
-    full_name: z.string(),
-  }),
-})
-
-const languageSchema = z.object({
-  name: z.string(),
-  size: z.number(),
-})
-
-// Fetches GitHub user data
-export async function fetchGitHubUser(username: string): Promise<GitHubUser> {
-  const response = await github.rest.users.getByUsername({
-    username,
+async function githubFetch<T>(endpoint: string): Promise<T> {
+  const res = await fetch(`https://api.github.com${endpoint}`, {
+    headers: {
+      Accept: "application/vnd.github+json",
+      "User-Agent": "MerryBits",
+    },
+    cache: "no-store",
   })
-
-  if (response.status === 404) {
-    throw new Error("User not found")
+  if (!res.ok) {
+    throw new Error(`GitHub API error: ${res.status} ${res.statusText}`)
   }
-
-  if (response.status === 422) {
-    throw new Error("Invalid username")
-  }
-
-  if (response.status === 403 && response.headers["x-ratelimit-remaining"] === "0") {
-    throw new Error("Rate limit exceeded")
-  }
-
-  return userSchema.parse(response.data)
+  return res.json()
 }
 
-// Fetches repositories data
-export async function fetchUserRepos(username: string): Promise<GitHubRepo[]> {
-  const repos = await github.rest.repos.listForUser({
-    username,
-    per_page: 100,
-  })
+export async function fetchGitHubStats(username: string): Promise<GitHubStats> {
+  // Fetch user profile
+  const user = await githubFetch<GitHubUser>(`/users/${username}`)
 
-  return repos.data.map(repo => repoSchema.parse(repo))
-}
+  // Fetch repositories
+  const repos = await githubFetch<GitHubRepo[]>(`/users/${username}/repos?per_page=100&sort=updated`)
 
-// Fetches contribution data
-export async function fetchContributions(username: string): Promise<GitHubContribution[]> {
-  // GitHub contributions endpoint
-  const contributions = await github.rest.users.getContributions({
-    username,
-  })
+  // Fetch pull requests (from user's owned repos)
+  const pullRequests: GitHubPullRequest[] = []
+  const issues: GitHubIssue[] = []
 
-  return contributions.data.map(c => contributionSchema.parse(c))
-}
-
-// Fetches pull requests
-export async function fetchPullRequests(username: string): Promise<GitHubPullRequest[]> {
-  const { data } = await github.rest.pulls.list({
-    owner: username,
-    state: "all",
-    per_page: 100,
-  })
-
-  return data.map(pr => pullRequestSchema.parse(pr))
-}
-
-// Fetches issues
-export async function fetchIssues(username: string): Promise<GitHubIssue[]> {
-  const { data } = await github.rest.issues.list({
-    owner: username,
-    state: "all",
-    per_page: 100,
-  })
-
-  return data.map(issue => issueSchema.parse(issue))
-}
-
-// Fetches languages
-export async function fetchLanguages(repos: GitHubRepo[]): Promise<GitHubLanguage[]> {
-  const languages = new Map<string, number>()
-
-  for (const repo of repos) {
-    if (repo.language) {
-      languages.set(repo.language, (languages.get(repo.language) ?? 0) + repo.size)
+  for (const repo of repos.slice(0, 10)) {
+    try {
+      const prs = await githubFetch<GitHubPullRequest[]>(
+        `/repos/${repo.full_name}/pulls?state=all&per_page=50`
+      )
+      pullRequests.push(
+        ...prs.map((pr) => ({
+          ...pr,
+          user: { login: pr.user.login },
+          repo: { full_name: repo.full_name },
+        }))
+      )
+    } catch {
+      // Skip repos we can't access
+    }
+    try {
+      const repoIssues = await githubFetch<GitHubIssue[]>(
+        `/repos/${repo.full_name}/issues?state=all&per_page=50`
+      )
+      issues.push(
+        ...repoIssues
+          .filter((issue) => !("pull_request" in issue))
+          .map((issue) => ({
+            id: issue.id,
+            number: issue.number,
+            title: issue.title,
+            state: issue.state,
+            created_at: issue.created_at,
+            merged_at: null,
+            closed_at: issue.closed_at,
+            html_url: issue.html_url,
+            user: { login: issue.user.login },
+            repo: { full_name: repo.full_name },
+          }))
+      )
+    } catch {
+      // Skip repos we can't access
     }
   }
 
-  return Array.from(languages.entries()).map(([name, size]) => languageSchema.parse({ name, size }))
-}
+  // Fetch contribution data from GitHub GraphQL contribution graph
+  // Fallback: use events API for contribution-like data
+  let contributions: GitHubContribution[] = []
+  try {
+    const events = await githubFetch<any[]>(`/users/${username}/events/public?per_page=100`)
+    const dayMap = new Map<string, number>()
+    for (const event of events) {
+      const date = new Date(event.created_at).toISOString().split("T")[0]
+      dayMap.set(date, (dayMap.get(date) ?? 0) + 1)
+    }
+    contributions = Array.from(dayMap.entries()).map(([date, count]) => ({
+      date,
+      count,
+    }))
+  } catch {
+    // contributions stays empty
+  }
 
-// Fetches comprehensive stats
-export async function fetchGitHubStats(username: string): Promise<GitHubStats> {
-  const [user, repos, contributions, pullRequests, issues, languages] = await Promise.all([
-    fetchGitHubUser(username),
-    fetchUserRepos(username),
-    fetchContributions(username),
-    fetchPullRequests(username),
-    fetchIssues(username),
-    fetchLanguages(repos),
-  ])
+  // Fetch languages from repos
+  const languages: GitHubLanguage[] = repos.map((r) => ({
+    name: r.language ?? "Unknown",
+    size: r.size,
+  }))
 
-  const totalContributions = contributions.reduce((sum, c) => sum + c.count, 0)
-  const activeDays = contributions.filter(c => c.count > 0).length
-  const longestStreak = Math.max(...contributions.map(c => c.count))
+  // Build stats using the same logic as statistics.ts
+  const filteredContributions = contributions.filter((c) => {
+    const date = new Date(c.date)
+    return date >= YEAR_START && date <= YEAR_END
+  })
 
-  const monthContributions = new Map<string, number>()
-  contributions.forEach(c => {
+  const totalContributions = filteredContributions.reduce((sum, c) => sum + c.count, 0)
+  const activeDays = filteredContributions.filter((c) => c.count > 0).length
+
+  // Calculate longest streak
+  let maxStreak = 0
+  let currentStreak = 0
+  let prevDate: Date | null = null
+  const sorted = [...filteredContributions]
+    .filter((c) => c.count > 0)
+    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
+  for (const c of sorted) {
+    const date = new Date(c.date)
+    if (prevDate) {
+      const diffDays = (date.getTime() - prevDate.getTime()) / (1000 * 60 * 60 * 24)
+      if (diffDays === 1) {
+        currentStreak++
+      } else if (diffDays > 1) {
+        maxStreak = Math.max(maxStreak, currentStreak)
+        currentStreak = 1
+      }
+    } else {
+      currentStreak = 1
+    }
+    prevDate = date
+  }
+  const longestStreak = Math.max(maxStreak, currentStreak)
+
+  // Most active month
+  const monthMap = new Map<string, number>()
+  filteredContributions.forEach((c) => {
     const date = new Date(c.date)
     const month = date.toLocaleString("default", { month: "long" })
-    monthContributions.set(month, (monthContributions.get(month) ?? 0) + c.count)
+    monthMap.set(month, (monthMap.get(month) ?? 0) + c.count)
   })
+  const mostActiveMonth = Array.from(monthMap.entries()).sort((a, b) => b[1] - a[1])[0]?.[0] || ""
 
-  const mostActiveMonth = Array.from(monthContributions.entries())
-    .sort((a, b) => b[1] - a[1])[0]?.[0] || ""
-
-  const dayContributions = new Map<string, number>()
-  contributions.forEach(c => {
+  // Most active day
+  const dayMap = new Map<string, number>()
+  filteredContributions.forEach((c) => {
     const date = new Date(c.date)
     const day = date.toLocaleDateString("en-US", { weekday: "long" })
-    dayContributions.set(day, (dayContributions.get(day) ?? 0) + c.count)
+    dayMap.set(day, (dayMap.get(day) ?? 0) + c.count)
   })
+  const mostActiveDay = Array.from(dayMap.entries()).sort((a, b) => b[1] - a[1])[0]?.[0] || ""
 
-  const mostActiveDay = Array.from(dayContributions.entries())
-    .sort((a, b) => b[1] - a[1])[0]?.[0] || ""
-
-  const reposCreatedIn2026 = repos.filter(r => 
-    new Date(r.created_at).getFullYear() === 2026
-  ).length
-
+  const reposCreatedIn2026 = repos.filter((r) => new Date(r.created_at).getFullYear() === 2026).length
   const totalStars = repos.reduce((sum, r) => sum + r.stargazers_count, 0)
   const totalForks = repos.reduce((sum, r) => sum + r.forks_count, 0)
-  const prsOpened = pullRequests.filter(pr => pr.state === "open").length
-  const prsMerged = pullRequests.filter(pr => pr.state === "closed" && pr.merged_at).length
-  const issuesOpened = issues.filter(issue => issue.state === "open").length
-  const issuesClosed = issues.filter(issue => issue.state === "closed").length
 
-  const topLanguages = languages.slice(0, 5) as GitHubLanguage[]
+  const prStats = {
+    opened: pullRequests.filter((pr) => pr.state === "open").length,
+    merged: pullRequests.filter((pr) => pr.state === "closed" && pr.merged_at).length,
+    total: pullRequests.length,
+  }
 
-  const technicalDiversity = Array.from(languages.keys()).length
+  const issueStats = {
+    opened: issues.filter((i) => i.state === "open").length,
+    closed: issues.filter((i) => i.state === "closed").length,
+    total: issues.length,
+  }
+
+  // Top languages by size
+  const langSizeMap = new Map<string, number>()
+  for (const repo of repos) {
+    if (repo.language) {
+      langSizeMap.set(repo.language, (langSizeMap.get(repo.language) ?? 0) + repo.size)
+    }
+  }
+  const topLanguages = Array.from(langSizeMap.entries())
+    .map(([name, size]) => ({ name, size }))
+    .sort((a, b) => b.size - a.size)
 
   return {
     user,
     repos,
-    contributions,
+    contributions: filteredContributions,
     pullRequests,
     issues,
-    languages,
+    languages: topLanguages,
     totalContributions,
     activeDays,
     longestStreak,
@@ -227,11 +194,11 @@ export async function fetchGitHubStats(username: string): Promise<GitHubStats> {
     reposCreatedIn2026,
     totalStars,
     totalForks,
-    prsOpened,
-    prsMerged,
-    issuesOpened,
-    issuesClosed,
+    prsOpened: prStats.opened,
+    prsMerged: prStats.merged,
+    issuesOpened: issueStats.opened,
+    issuesClosed: issueStats.closed,
     topLanguages,
-    technicalDiversity,
+    technicalDiversity: topLanguages.length,
   }
 }

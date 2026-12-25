@@ -143,6 +143,7 @@ export const ACHIEVEMENTS: Record<string, Achievement> = {
     name: "The Rising Builder",
     description: "You showed significant growth in your contributions and project creation throughout the year.",
     category: "rising-builder",
+    icon: "📈",
     criteria: "Increased contributions by 50% from Q1 to Q4",
     stats: {
       "Contribution growth": 50,

@@ -152,7 +152,7 @@ export class PersonalityEngine {
     const isExplorer = stats.topLanguages.length >= 5
     const isConsistent = stats.activeDays >= 300
     const isOpenSourceChampion = stats.repos.filter(r => r.full_name.includes(stats.user.login)).length >= 5
-    const isSpecialist = stats.repos.filter(r => r.language === stats.topLanguages[0]).length >= 3 && stats.topLanguages[0] !== null
+    const isSpecialist = stats.repos.filter(r => r.language === stats.topLanguages[0]?.name).length >= 3 && stats.topLanguages[0] !== null
     const isProblemSolver = stats.issuesClosed >= 30
     const isRisingBuilder = stats.totalContributions > 0
     const isSilentContributor = stats.repos.filter(r => r.stargazers_count >= 50).length >= 10
