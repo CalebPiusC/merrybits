@@ -1,9 +1,12 @@
+"use client"
+
 import { getPublicResults, getRarityStatistics } from "@/lib/shared-results"
 import { formatNumber } from "@/lib/utils"
 import { CollectibleCard } from "@/components/cards/CollectibleCard"
 import { PersonalityCard } from "@/components/cards/PersonalityCard"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
+import { useRouter } from "next/navigation"
 
 const rarityColors: Record<string, string> = {
   common: "border-gray-600 text-gray-400",
@@ -15,6 +18,7 @@ const rarityColors: Record<string, string> = {
 }
 
 export default function ExplorePage() {
+  const router = useRouter()
   const publicResults = getPublicResults()
   const stats = getRarityStatistics()
 
@@ -121,12 +125,10 @@ export default function ExplorePage() {
         <div className="text-center pt-12 border-t border-gray-700/50">
           <h3 className="text-xl font-bold mb-4 text-off-white">Want to see your own collectible?</h3>
           <Button
-            asChild
+            onClick={() => router.push("/")}
             className="w-auto bg-christmas-red text-off-white hover:bg-red-700 px-8 py-3"
           >
-            <a href="/" className="text-off-white">
-              Unwrap My Year 🎁
-            </a>
+            Unwrap My Year 🎁
           </Button>
         </div>
       </div>

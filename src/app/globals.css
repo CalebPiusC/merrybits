@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 :root {
-  --background: #0f172a;
+  --background: #0b1a15;
   --foreground: #f8fafc;
 }
 
@@ -10,18 +10,71 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-  
-  /* Christmas color palette */
+
+  /* Sophisticated Christmas palette */
   --color-midnight-green: #06402b;
+  --color-deep-evergreen: #0f2e22;
   --color-charcoal: #1a1a1a;
   --color-christmas-red: #dc2626;
   --color-evergreen: #14532d;
   --color-gold: #d4af37;
+  --color-champagne-gold: #e3c98a;
+  --color-warm-cream: #fdfbf7;
   --color-off-white: #f8fafc;
+  --color-slate: #64748b;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
+}
+
+/* Gradient text utilities */
+.text-gradient-gold {
+  background: linear-gradient(135deg, #d4af37 0%, #e3c98a 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* Gift box animation */
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-20px); }
+}
+
+@keyframes rotate-slow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes shimmer {
+  0% { background-position: -200% center; }
+  100% { background-position: 200% center; }
+}
+
+.animate-float {
+  animation: float 6s ease-in-out infinite;
+}
+
+.animate-rotate-slow {
+  animation: rotate-slow 20s linear infinite;
+}
+
+.animate-shimmer {
+  background: linear-gradient(90deg, #0f2e22 0%, #14532d 50%, #0f2e22 100%);
+  background-size: 200% 100%;
+  animation: shimmer 4s ease-in-out infinite;
+}
+
+/* Ornament bounce */
+@keyframes ornament-bounce {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  33% { transform: translateY(-15px) rotate(-5deg); }
+  66% { transform: translateY(-8px) rotate(5deg); }
+}
+
+.animate-ornament {
+  animation: ornament-bounce 4s ease-in-out infinite;
 }

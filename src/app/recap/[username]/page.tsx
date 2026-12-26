@@ -2,7 +2,6 @@
 
 import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
-import { fetchGitHubStats } from "@/lib/github"
 import { formatNumber } from "@/lib/utils"
 import { AnalysisResult } from "@/types"
 import { AchievementEngine } from "@/lib/achievements"
@@ -10,6 +9,17 @@ import { PersonalityEngine } from "@/lib/personality"
 import { CollectibleEngine } from "@/lib/collectibles"
 import { v4 as uuidv4 } from "uuid"
 import { ShareableCards } from "@/components/cards/ShareableCards"
+
+async function fetchStatsFromServer(username: string) {
+  const res = await fetch(`/api/github?username=${encodeURIComponent(username)}`, {
+    cache: "no-store",
+  })
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}))
+    throw new Error(err.error || `Failed to fetch stats: ${res.status}`)
+  }
+  return res.json()
+}
 
 export default function RecapPage({ params }: { params: Promise<{ username: string }> }) {
   const router = useRouter()
@@ -24,7 +34,7 @@ export default function RecapPage({ params }: { params: Promise<{ username: stri
     const loadStats = async () => {
       try {
         const { username } = await params
-        const githubStats = await fetchGitHubStats(username)
+        const githubStats = await fetchStatsFromServer(username)
 
         const achievements = AchievementEngine.getAchievements(githubStats)
         const personality = PersonalityEngine.getPersonality(githubStats)
